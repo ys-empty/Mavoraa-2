@@ -118,21 +118,6 @@ class MavoraDataService {
     }
   }
 
-  String _statusLabel(String productStatus, String moderationStatus) {
-    if (moderationStatus == 'menunggu') return 'Menunggu Moderasi';
-    if (moderationStatus == 'ditolak') return 'Ditolak';
-    switch (productStatus) {
-      case 'tersedia':
-        return 'Tersedia';
-      case 'terjual':
-        return 'Terjual';
-      case 'nonaktif':
-        return 'Nonaktif';
-      default:
-        return productStatus;
-    }
-  }
-
   Future<Map<String, dynamic>> loadAccountBundle() async {
     final uid = userId;
     final results = await Future.wait([
@@ -244,21 +229,6 @@ class MavoraDataService {
     };
   }
 
-  Future<void> toggleFollowStore(String storeId, bool follow) async {
-    if (follow) {
-      await _client.from('pengikut_toko').insert({
-        'id_mahasiswa': userId,
-        'id_toko': storeId,
-      });
-    } else {
-      await _client
-          .from('pengikut_toko')
-          .delete()
-          .eq('id_mahasiswa', userId)
-          .eq('id_toko', storeId);
-    }
-  }
-
   Future<List<Map<String, dynamic>>> loadCategories() async {
     final rows = await _client
         .from('kategori')
@@ -299,7 +269,6 @@ class MavoraDataService {
     final paths = imageRows.map((e) => e['storage_path'].toString()).toList();
     final id = row['id_produk'].toString();
     final category = row['nama_kategori'] ?? row['category_name'] ?? 'Lainnya';
-    final moderation = (row['status_moderasi'] ?? 'disetujui').toString();
     final productStatus = (row['status_produk'] ?? 'tersedia').toString();
     final storePhoto =
         row['foto_toko_path']?.toString() ??
@@ -338,9 +307,10 @@ class MavoraDataService {
       'images': paths.map(_publicUrl).toList(),
       'imagePaths': paths,
       'views': row['jumlah_dilihat'] ?? 0,
-      'status': _statusLabel(productStatus, moderation),
+      'status': productStatus == 'tersedia'
+          ? 'Tersedia'
+          : (productStatus == 'terjual' ? 'Terjual' : productStatus),
       'status_produk': productStatus,
-      'status_moderasi': moderation,
       'createdAt': row['dibuat_pada'],
     };
   }
@@ -473,17 +443,6 @@ class MavoraDataService {
     return (result as num?)?.toInt() ?? 0;
   }
 
-  Future<Map<String, int>> loadSocialCounts() async {
-    final result = await _client.rpc('get_mavora_social_counts');
-    final row = result is List && result.isNotEmpty
-        ? Map<String, dynamic>.from(result.first as Map)
-        : <String, dynamic>{};
-    return {
-      'pengikut': (row['jumlah_pengikut'] as num?)?.toInt() ?? 0,
-      'mengikuti': (row['jumlah_mengikuti'] as num?)?.toInt() ?? 0,
-    };
-  }
-
   Future<Set<String>> loadFavoriteIds() async {
     final rows = await _client
         .from('favorit')
@@ -607,12 +566,14 @@ class MavoraDataService {
           await _client.storage.from(bucket).remove(uploaded);
         } catch (_) {}
       }
-      // Jangan biarkan produk tanpa foto tampil pada katalog setelah upload gagal.
+      // Produk baru belum memiliki percakapan; hapus barisnya agar tidak
+      // tersisa produk tanpa foto. Status nonaktif sudah tidak valid di DB.
       try {
         await _client
             .from('produk')
-            .update({'status_produk': 'nonaktif'})
-            .eq('id_produk', productId);
+            .delete()
+            .eq('id_produk', productId)
+            .eq('id_mahasiswa', userId);
       } catch (_) {}
       rethrow;
     }
@@ -664,9 +625,11 @@ class MavoraDataService {
           'harga': _parsePrice(product['price']),
           'kondisi': _conditionValue(product['condition'].toString()),
           'lokasi_cod': _regionValue(product['region'].toString()),
-          'status_produk': product['status'] == 'Terjual'
+          'status_produk':
+              product['status'] == 'Terjual' ||
+                  product['status_produk'] == 'terjual'
               ? 'terjual'
-              : (product['status'] == 'Nonaktif' ? 'nonaktif' : 'tersedia'),
+              : 'tersedia',
           'diperbarui_pada': DateTime.now().toUtc().toIso8601String(),
         })
         .eq('id_produk', id);
@@ -1052,7 +1015,8 @@ class MavoraDataService {
           .select('id_percakapan,id_pengirim,dibaca_pada')
           .inFilter('id_percakapan', conversationIds)
           .neq('id_pengirim', currentId)
-          .isFilter('dibaca_pada', null),
+          .isFilter('dibaca_pada', null)
+          .isFilter('dihapus_pada', null),
     );
     final unreadRows = List<Map<String, dynamic>>.from(unreadRaw);
     final unreadCounts = <String, int>{};
@@ -1144,48 +1108,66 @@ class MavoraDataService {
     final text = message.trim();
     if (text.isEmpty) return;
 
-    final sentAt = DateTime.now().toUtc().toIso8601String();
-
+    // Trigger AFTER INSERT di database memperbarui ringkasan percakapan
+    // dan membuat notifikasi. Client tidak memiliki izin UPDATE percakapan.
     await _client.from('pesan').insert({
       'id_percakapan': conversationId,
       'id_pengirim': userId,
       'isi_pesan': text,
     });
+  }
 
-    // Picu stream percakapan agar daftar chat dan badge unread ikut diperbarui.
-    await _client
-        .from('percakapan')
-        .update({
-          'pesan_terakhir': text,
-          'pesan_terakhir_pada': sentAt,
-          'diperbarui_pada': sentAt,
-        })
-        .eq('id_percakapan', conversationId);
+  /// Menghapus pesan secara lunak. Database membatasi operasi ini kepada
+  /// pengirim pesan dan mengganti isi pesan dengan penanda penghapusan.
+  Future<void> deleteMessage(String messageId) async {
+    final rows = await _client
+        .from('pesan')
+        .update({'dihapus_pada': DateTime.now().toUtc().toIso8601String()})
+        .eq('id_pesan', messageId)
+        .eq('id_pengirim', userId)
+        .isFilter('dihapus_pada', null)
+        .select('id_pesan');
+
+    if (rows.isEmpty) {
+      throw Exception(
+        'Pesan tidak ditemukan, bukan milik Anda, atau sudah dihapus.',
+      );
+    }
   }
 
   Future<void> markConversationRead(String conversationId) async {
     final readAt = DateTime.now().toUtc().toIso8601String();
 
+    // Peserta hanya diberi izin UPDATE kolom dibaca_pada pada tabel pesan.
+    // Pesan yang sudah dihapus tidak perlu ditandai dibaca kembali.
     await _client
         .from('pesan')
         .update({'dibaca_pada': readAt})
         .eq('id_percakapan', conversationId)
         .neq('id_pengirim', userId)
-        .isFilter('dibaca_pada', null);
-
-    // Picu stream agar badge berkurang setelah pesan ditandai sudah dibaca.
-    await _client
-        .from('percakapan')
-        .update({'diperbarui_pada': readAt})
-        .eq('id_percakapan', conversationId);
+        .isFilter('dibaca_pada', null)
+        .isFilter('dihapus_pada', null);
   }
 
   Future<void> deleteProduct(String productId) async {
-    // Ambil lokasi foto produk sebelum data dihapus.
+    // Periksa kepemilikan terlebih dahulu sebelum mengubah berkas Storage.
+    final ownedProduct = await _client
+        .from('produk')
+        .select('id_produk')
+        .eq('id_produk', productId)
+        .eq('id_mahasiswa', userId)
+        .maybeSingle();
+
+    if (ownedProduct == null) {
+      throw Exception('Produk tidak ditemukan atau bukan milik akun ini.');
+    }
+
+    // Ambil foto menurut urutan. Trigger snapshot memakai foto dengan urutan 1.
     final imageRows = await _client
         .from('gambar_produk')
-        .select('storage_path')
-        .eq('id_produk', productId);
+        .select('storage_path,urutan')
+        .eq('id_produk', productId)
+        .order('urutan');
 
     final imagePaths = imageRows
         .map((row) => row['storage_path'] as String?)
@@ -1193,7 +1175,30 @@ class MavoraDataService {
         .where((path) => path.isNotEmpty)
         .toList();
 
-    // Hapus produk hanya jika produk milik pengguna yang login.
+    // Pemilik adalah peserta percakapan sehingga RLS mengizinkan pembacaan ini.
+    final conversationRows = await _client
+        .from('percakapan')
+        .select('id_percakapan')
+        .eq('id_produk', productId)
+        .limit(1);
+
+    final hasConversation = conversationRows.isNotEmpty;
+    final primaryImagePath = imagePaths.isEmpty ? null : imagePaths.first;
+
+    // Jika ada percakapan, simpan objek foto utama untuk snapshot. Database
+    // hanya menyimpan storage_path, bukan salinan fisik foto.
+    final pathsToRemove = imagePaths
+        .where((path) => !hasConversation || path != primaryImagePath)
+        .toList();
+
+    // Hapus objek saat baris produk masih ada. RLS Storage mengharuskan
+    // pemilik masih memiliki baris produk untuk menghapus path produk.
+    if (pathsToRemove.isNotEmpty) {
+      await _client.storage.from(bucket).remove(pathsToRemove);
+    }
+
+    // Trigger BEFORE DELETE menyimpan snapshot produk; FK mengatur id_produk
+    // menjadi NULL tanpa menghapus isi percakapan.
     final deletedRows = await _client
         .from('produk')
         .delete()
@@ -1203,11 +1208,6 @@ class MavoraDataService {
 
     if (deletedRows.isEmpty) {
       throw Exception('Produk tidak ditemukan atau bukan milik akun ini.');
-    }
-
-    // Hapus foto dari Supabase Storage.
-    if (imagePaths.isNotEmpty) {
-      await _client.storage.from('mavora-public').remove(imagePaths);
     }
   }
 }
