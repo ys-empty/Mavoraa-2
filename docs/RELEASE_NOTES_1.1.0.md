@@ -1,4 +1,4 @@
-# MAVORA 1.1.0 â€” Historical Release Candidate Notes
+# MAVORA 1.1.0 — Historical Release Candidate Notes
 
 > Catatan ini mendokumentasikan kondisi release candidate 1.1.0 pada saat dibuat. Ini adalah arsip historis dan **bukan daftar fitur aktif pada branch `main` saat ini**. Gunakan `README.md` untuk gambaran fitur terbaru.
 

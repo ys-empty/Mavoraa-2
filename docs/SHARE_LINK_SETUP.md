@@ -1,4 +1,4 @@
-# MAVORA â€” Product Share Links
+# MAVORA — Product Share Links
 
 Dokumen ini menjelaskan alur tautan berbagi produk dari aplikasi Flutter. Kode aplikasi berada di repository `ys-empty/Mavoraa-2`; source backend terkait berada di repository terpisah `ys-empty/Mavora`.
 

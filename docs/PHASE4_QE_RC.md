@@ -1,4 +1,4 @@
-# MAVORA â€” Phase 4 Quality Engineering & Release Readiness
+# MAVORA — Phase 4 Quality Engineering & Release Readiness
 
 **Versi aplikasi:** `1.1.1+3`
 **Tanggal pembaruan status:** 17 Desember 2026

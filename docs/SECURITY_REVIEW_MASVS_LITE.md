@@ -1,4 +1,4 @@
-# MAVORA â€” Security Review (MASVS-lite)
+# MAVORA — Security Review (MASVS-lite)
 
 **Tanggal pembaruan:** 17 Desember 2026
 **Ruang lingkup:** tinjauan source Flutter dan pemeriksaan struktur/policy Supabase Mavora-Dev. Dokumen ini bukan sertifikasi OWASP MASVS atau hasil penetration test.

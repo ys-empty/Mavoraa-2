@@ -1,4 +1,4 @@
-# MAVORA â€” Marketplace Mahasiswa UMRAH
+# MAVORA — Marketplace Mahasiswa UMRAH
 
 MAVORA adalah aplikasi marketplace mobile untuk lingkungan mahasiswa Universitas Maritim Raja Ali Haji (UMRAH). Aplikasi membantu mahasiswa menemukan produk, mengelola toko dan barang yang dijual, menyimpan produk favorit, serta berkomunikasi dengan penjual.
 
@@ -33,13 +33,13 @@ Fitur laporan produk, rating/ulasan penjual, pengikut toko, pencatatan stok, ker
 
 ## Struktur repository
 
-- `lib/` â€” layar, service, dan logika aplikasi Flutter.
-- `assets/` â€” gambar dan aset aplikasi.
-- `android/` â€” konfigurasi dan resource Android.
-- `ios/`, `macos/`, `windows/`, `linux/` â€” konfigurasi platform Flutter.
-- `test/` â€” unit test dan widget test.
-- `integration_test/` â€” pengujian yang dijalankan pada perangkat/emulator.
-- `docs/` â€” dokumentasi aplikasi, pengujian, keamanan, dan tautan berbagi.
+- `lib/` — layar, service, dan logika aplikasi Flutter.
+- `assets/` — gambar dan aset aplikasi.
+- `android/` — konfigurasi dan resource Android.
+- `ios/`, `macos/`, `windows/`, `linux/` — konfigurasi platform Flutter.
+- `test/` — unit test dan widget test.
+- `integration_test/` — pengujian yang dijalankan pada perangkat/emulator.
+- `docs/` — dokumentasi aplikasi, pengujian, keamanan, dan tautan berbagi.
 
 Folder build seperti `build/` dan cache lokal tidak perlu dimasukkan ke Git.
 
