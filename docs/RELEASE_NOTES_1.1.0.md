@@ -1,11 +1,8 @@
-# MAVORA 1.1.0 — Release Candidate
+# MAVORA 1.1.0 â€” Historical Release Candidate Notes
 
-- Replaced bottom-navigation Favorites with Store Directory and integrated store search.
-- Moved Favorites to Profile and removed profile rating/review display.
-- Removed Home region picker and sold-products section.
-- Added seller store follow/unfollow and seller product list access.
-- Added product deletion for the owner.
-- Enforced Rp1,000 minimum price and prohibited listing screening in Flutter and Supabase SQL.
-- Removed product-report UI and added User Guide to the Profile menu.
-- Improved WhatsApp inquiry message with greeting, product name, price, ID, and image URL.
-- Updated registration verification guidance.
+> Catatan ini mendokumentasikan kondisi release candidate 1.1.0 pada saat dibuat. Ini adalah arsip historis dan **bukan daftar fitur aktif pada branch `main` saat ini**. Gunakan `README.md` untuk gambaran fitur terbaru.
+
+- Bottom navigation pada versi tersebut pernah mengganti tab Favorit dengan direktori toko.
+- Favorit pernah ditempatkan pada halaman Profil.
+- Beberapa perubahan UI profil, pencarian toko, panduan pengguna, serta alur komunikasi WhatsApp diperkenalkan pada tahap release candidate tersebut.
+- Fitur dan desain pada catatan historis ini dapat berbeda dari implementasi terbaru setelah evaluasi dan penghapusan fitur.
