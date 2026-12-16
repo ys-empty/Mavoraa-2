@@ -1,0 +1,4 @@
+project_id = "wyafsalvhoxjaxdrvpbi"
+
+[functions.share-product]
+verify_jwt = false
