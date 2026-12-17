@@ -1509,7 +1509,6 @@ class SellerProductDetailPage extends StatelessWidget {
     final images = product['images'] as List<dynamic>? ?? [];
     final productStatus = (product['status'] ?? 'Tersedia').toString();
     final sold = productStatus == 'Terjual';
-    final pendingModeration = productStatus == 'Menunggu Moderasi';
     return Scaffold(
       backgroundColor: homeBackground,
       body: Stack(
@@ -1574,14 +1573,8 @@ class SellerProductDetailPage extends StatelessWidget {
                             productStatus,
                             sold
                                 ? const Color(0xFFFCE8E8)
-                                : pendingModeration
-                                ? const Color(0xFFFFF4D8)
                                 : const Color(0xFFE9F8EF),
-                            sold
-                                ? Colors.red
-                                : pendingModeration
-                                ? Colors.orange.shade800
-                                : Colors.green,
+                            sold ? Colors.red : Colors.green,
                           ),
                         ],
                       ),
