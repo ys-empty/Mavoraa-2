@@ -48,3 +48,13 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Build Android release candidate APK
+        run: flutter build apk --release --build-name 1.1.1-rc1 --build-number 4
+
+      - name: Upload release candidate APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mavora-release-candidate-1.1.1-rc1
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
