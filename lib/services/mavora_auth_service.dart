@@ -123,6 +123,19 @@ class MavoraAuthService {
     return false;
   }
 
+  /// Memeriksa hak Super Admin melalui RPC backend.
+  /// Tidak menggunakan NIM/email hardcoded di aplikasi Flutter.
+  Future<bool> isCurrentUserSuperAdmin() async {
+    if (_client.auth.currentUser == null) return false;
+
+    final result = await _client.rpc('mavora_is_super_admin');
+    if (result is bool) return result;
+
+    throw const MavoraAuthException(
+      'Respons pemeriksaan hak admin dari server tidak valid.',
+    );
+  }
+
   Future<Map<String, dynamic>?> getStudentProfile(String userId) async {
     final result = await _client
         .from('mahasiswa')

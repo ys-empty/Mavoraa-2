@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/mavora_supabase.dart';
 import 'services/mavora_auth_service.dart';
+import 'screens/admin/admin_dashboard_screen.dart';
 import 'home_screen.dart' as mavora_home;
 
 // Compatibility wrapper for navigation sites that pass the shared-product ID.
@@ -66,13 +67,11 @@ Future<void> _handleIncomingAppLink(Uri uri) async {
     final navigator = navigatorKey.currentState;
     if (navigator == null) return;
 
+    final destination = await _destinationForAuthenticatedUser(
+      initialProductId: _takePendingSharedProductId(),
+    );
     navigator.pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => HomeScreen(
-          onLogout: signOutAndReturnToAuth,
-          initialProductId: _takePendingSharedProductId(),
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => destination),
       (route) => false,
     );
   } catch (error) {
@@ -187,6 +186,26 @@ Future<void> signOutAndReturnToAuth() async {
   );
 }
 
+Future<Widget> _destinationForAuthenticatedUser({
+  String? initialProductId,
+}) async {
+  final authService = MavoraAuthService();
+  final profile = await authService.getCurrentActiveStudent();
+  if (profile == null) {
+    throw const MavoraAuthException('Akun tidak aktif atau profil mahasiswa tidak ditemukan.');
+  }
+
+  final isSuperAdmin = await authService.isCurrentUserSuperAdmin();
+  if (isSuperAdmin) {
+    return AdminDashboardScreen(onLogout: signOutAndReturnToAuth);
+  }
+
+  return HomeScreen(
+    onLogout: signOutAndReturnToAuth,
+    initialProductId: initialProductId,
+  );
+}
+
 String authErrorMessage(Object error) {
   if (error is MavoraAuthException) return error.message;
 
@@ -277,15 +296,9 @@ class _SplashScreenState extends State<SplashScreen> {
     } else if (MavoraSupabase.initialized &&
         MavoraSupabase.client.auth.currentSession != null) {
       try {
-        final profile = await MavoraAuthService().getCurrentActiveStudent();
-        if (profile != null) {
-          destination = HomeScreen(
-            onLogout: signOutAndReturnToAuth,
-            initialProductId: _takePendingSharedProductId(),
-          );
-        } else {
-          await _clearInvalidSession();
-        }
+        destination = await _destinationForAuthenticatedUser(
+          initialProductId: _takePendingSharedProductId(),
+        );
       } catch (error) {
         debugPrint('MAVORA session validation failed: $error');
         // Jangan membuka area pengguna jika status akun tidak dapat diverifikasi.
@@ -378,18 +391,22 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
-  void _openHome() {
+  Future<void> _openHome() async {
     if (_homeOpened || !mounted) return;
     _homeOpened = true;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => HomeScreen(
-          onLogout: signOutAndReturnToAuth,
-          initialProductId: _takePendingSharedProductId(),
-        ),
-      ),
-    );
+    try {
+      final destination = await _destinationForAuthenticatedUser(
+        initialProductId: _takePendingSharedProductId(),
+      );
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => destination),
+      );
+    } catch (error) {
+      _homeOpened = false;
+      if (mounted) showMessage(authErrorMessage(error));
+    }
   }
 
   @override

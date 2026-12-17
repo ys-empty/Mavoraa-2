@@ -344,8 +344,6 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
                     row['id_pengirim']?.toString() == dataService.currentUserId,
                 'time': time,
                 'dibacaPada': row['dibaca_pada'],
-                'deletedAt': row['dihapus_pada'],
-                'isDeleted': row['dihapus_pada'] != null,
                 'pengirim': row['id_pengirim'],
               };
             }).toList();
@@ -421,7 +419,6 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
           : List<int>.generate(messages.length, (i) => i)
                 .where(
                   (i) =>
-                      messages[i]['isDeleted'] != true &&
                       messages[i]['text'].toString().toLowerCase().contains(q),
                 )
                 .toList();
@@ -477,41 +474,6 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Pesan gagal dikirim: $error')));
-    }
-  }
-
-  Future<void> _konfirmasiHapusPesan(Map<String, dynamic> message) async {
-    final messageId = message['id']?.toString() ?? '';
-    if (messageId.isEmpty || message['isDeleted'] == true) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus pesan?'),
-        content: const Text(
-          'Pesan akan diganti dengan penanda bahwa pesan telah dihapus.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await dataService.deleteMessage(messageId);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Pesan gagal dihapus: $error')));
     }
   }
 
@@ -880,7 +842,6 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
                       }
                       final message = messages[index];
                       final isMe = message['isMe'] == true;
-                      final isDeleted = message['isDeleted'] == true;
                       final isMatch = searchMatches.contains(index);
                       final isActiveMatch =
                           searchMatches.isNotEmpty &&
@@ -892,63 +853,47 @@ class _ChatConversationPageState extends State<ChatConversationPage> {
                           alignment: isMe
                               ? Alignment.centerRight
                               : Alignment.centerLeft,
-                          child: GestureDetector(
-                            onLongPress: isMe && !isDeleted
-                                ? () => _konfirmasiHapusPesan(message)
-                                : null,
-                            child: Container(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.of(context).size.width * 0.75,
-                              ),
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 15,
-                                vertical: 11,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isActiveMatch
-                                    ? const Color(0xFFFFE59A)
-                                    : (isMatch
-                                          ? const Color(0xFFFFF3CD)
-                                          : (isDeleted
-                                                ? Colors.grey.shade200
-                                                : (isMe
-                                                      ? chatBlue
-                                                      : Colors.white))),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    message['text'].toString(),
-                                    style: TextStyle(
-                                      color: isDeleted
-                                          ? Colors.black54
-                                          : ((isMatch)
-                                                ? Colors.black87
-                                                : (isMe
-                                                      ? Colors.white
-                                                      : Colors.black87)),
-                                      fontSize: 14,
-                                      fontStyle: isDeleted
-                                          ? FontStyle.italic
-                                          : FontStyle.normal,
-                                    ),
+                          child: Container(
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  MediaQuery.of(context).size.width * 0.75,
+                            ),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isActiveMatch
+                                  ? const Color(0xFFFFE59A)
+                                  : (isMatch
+                                        ? const Color(0xFFFFF3CD)
+                                        : (isMe ? chatBlue : Colors.white)),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  message['text'].toString(),
+                                  style: TextStyle(
+                                    color: (isMatch)
+                                        ? Colors.black87
+                                        : (isMe
+                                              ? Colors.white
+                                              : Colors.black87),
+                                    fontSize: 14,
                                   ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    message['time'].toString(),
-                                    style: TextStyle(
-                                      color: isMe
-                                          ? Colors.white70
-                                          : Colors.grey,
-                                      fontSize: 9,
-                                    ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  message['time'].toString(),
+                                  style: TextStyle(
+                                    color: isMe ? Colors.white70 : Colors.grey,
+                                    fontSize: 9,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
