@@ -1,6 +1,9 @@
 
 name: Flutter Android Checks
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -39,6 +42,17 @@ jobs:
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
+        
+      - name: Publish APK to GitHub Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mavora-${{ github.run_number }}
+          name: MAVORA Release ${{ github.run_number }}
+          body: APK MAVORA hasil build otomatis.
+          files: build/app/outputs/flutter-apk/app-release.apk
+          make_latest: true
+
         with:
           name: MAVORA-APK
           path: build/app/outputs/flutter-apk/app-release.apk
