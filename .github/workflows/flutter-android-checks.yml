@@ -16,30 +16,43 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Mengambil kode repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Menyiapkan Java untuk Android
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # Menyiapkan Flutter
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
+      # Menginstal dependencies Flutter
       - name: Install dependencies
         run: flutter pub get
 
+      # Memeriksa kode Flutter
       - name: Analyze Flutter
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      # Membersihkan cache Gradle untuk menghindari arsip NDK rusak
+      - name: Clean Gradle cache
+        run: |
+          rm -rf ~/.gradle/caches
+          rm -rf ~/.gradle/wrapper/dists
+
+      # Membuat APK release
       - name: Build Release APK
         run: flutter build apk --release
 
+      # Mengunggah APK sebagai Artifact
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -47,6 +60,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
+      # Mempublikasikan APK langsung ke GitHub Releases
       - name: Publish APK to GitHub Releases
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
