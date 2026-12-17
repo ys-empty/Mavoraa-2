@@ -8,26 +8,23 @@ import 'core/mavora_supabase.dart';
 import 'services/mavora_auth_service.dart';
 import 'home_screen.dart' as mavora_home;
 
-// Compatibility wrapper for navigation sites that pass the shared-product ID.
-// HomeScreen itself listens for MAVORA product deep links.
+// Compatibility wrapper that forwards shared-product navigation to HomeScreen.
 class HomeScreen extends StatelessWidget {
   final VoidCallback? onLogout;
   final String? initialProductId;
 
-  const HomeScreen({
-    super.key,
-    this.onLogout,
-    this.initialProductId,
-  });
+  const HomeScreen({super.key, this.onLogout, this.initialProductId});
 
   @override
   Widget build(BuildContext context) {
-    return mavora_home.HomeScreen(onLogout: onLogout);
+    return mavora_home.HomeScreen(
+      onLogout: onLogout,
+      initialProductId: initialProductId,
+    );
   }
 }
 
-final GlobalKey<NavigatorState> navigatorKey =
-    GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 // Deep link produk MAVORA: mavora://produk/<id_produk>
 String? _pendingSharedProductId;
@@ -84,11 +81,8 @@ bool _passwordRecoveryPending = false;
 bool _passwordRecoveryNavigationStarted = false;
 StreamSubscription<AuthState>? mavoraAuthSubscription;
 
-
 void _handlePasswordRecoveryEvent(AuthState authState) {
-  debugPrint(
-    'MAVORA Auth Event: ${authState.event}',
-  );
+  debugPrint('MAVORA Auth Event: ${authState.event}');
 
   if (authState.event != AuthChangeEvent.passwordRecovery) {
     return;
@@ -99,8 +93,7 @@ void _handlePasswordRecoveryEvent(AuthState authState) {
   _passwordRecoveryPending = true;
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!_passwordRecoveryPending ||
-        _passwordRecoveryNavigationStarted) {
+    if (!_passwordRecoveryPending || _passwordRecoveryNavigationStarted) {
       return;
     }
 
@@ -116,15 +109,11 @@ void _handlePasswordRecoveryEvent(AuthState authState) {
     _passwordRecoveryPending = false;
     _passwordRecoveryNavigationStarted = true;
 
-    debugPrint(
-      'MAVORA: Membuka halaman password baru.',
-    );
+    debugPrint('MAVORA: Membuka halaman password baru.');
 
     navigator.pushAndRemoveUntil(
       MaterialPageRoute(
-        builder: (_) => const ForgotPasswordPage(
-          openedFromRecoveryLink: true,
-        ),
+        builder: (_) => const ForgotPasswordPage(openedFromRecoveryLink: true),
       ),
       (route) => false,
     );
@@ -140,13 +129,13 @@ Future<void> main() async {
     // Pasang listener segera setelah Supabase.initialize selesai. SDK akan
     // memproses callback deep link dan mengirim passwordRecovery setelah init.
     if (MavoraSupabase.initialized) {
-      mavoraAuthSubscription =
-          MavoraSupabase.client.auth.onAuthStateChange.listen(
-        _handlePasswordRecoveryEvent,
-        onError: (Object error, StackTrace stackTrace) {
-          debugPrint('MAVORA auth event stream error: $error');
-        },
-      );
+      mavoraAuthSubscription = MavoraSupabase.client.auth.onAuthStateChange
+          .listen(
+            _handlePasswordRecoveryEvent,
+            onError: (Object error, StackTrace stackTrace) {
+              debugPrint('MAVORA auth event stream error: $error');
+            },
+          );
     }
   } catch (error) {
     // Aplikasi tetap menampilkan UI agar pengguna mendapat pesan yang jelas.
@@ -238,9 +227,7 @@ class MavoraApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: Colors.white,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryBlue,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: primaryBlue),
       ),
       home: const SplashScreen(),
     );
@@ -271,9 +258,7 @@ class _SplashScreenState extends State<SplashScreen> {
     if (_passwordRecoveryPending) {
       _passwordRecoveryPending = false;
       _passwordRecoveryNavigationStarted = true;
-      destination = const ForgotPasswordPage(
-        openedFromRecoveryLink: true,
-      );
+      destination = const ForgotPasswordPage(openedFromRecoveryLink: true);
     } else if (MavoraSupabase.initialized &&
         MavoraSupabase.client.auth.currentSession != null) {
       try {
@@ -352,19 +337,20 @@ class _AuthPageState extends State<AuthPage> {
   void initState() {
     super.initState();
     if (MavoraSupabase.initialized) {
-      _authStateSubscription =
-          MavoraSupabase.client.auth.onAuthStateChange.listen(
-        (authState) {
-          // Saat pengguna membuka tautan verifikasi email, Supabase
-          // memulihkan sesi dan mengirim event signedIn.
-          if (authState.event == AuthChangeEvent.signedIn && !isSubmitting) {
-            _openHomeAfterEmailConfirmation();
-          }
-        },
-        onError: (Object error, StackTrace stackTrace) {
-          debugPrint('MAVORA login auth stream error: $error');
-        },
-      );
+      _authStateSubscription = MavoraSupabase.client.auth.onAuthStateChange
+          .listen(
+            (authState) {
+              // Saat pengguna membuka tautan verifikasi email, Supabase
+              // memulihkan sesi dan mengirim event signedIn.
+              if (authState.event == AuthChangeEvent.signedIn &&
+                  !isSubmitting) {
+                _openHomeAfterEmailConfirmation();
+              }
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              debugPrint('MAVORA login auth stream error: $error');
+            },
+          );
     }
   }
 
@@ -403,11 +389,9 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // Autentikasi dilakukan melalui Supabase Auth.
@@ -422,9 +406,7 @@ class _AuthPageState extends State<AuthPage> {
     }
 
     if (!isLogin && !agreePolicy) {
-      showMessage(
-        'Silakan setujui Kebijakan Privasi dan Syarat & Ketentuan.',
-      );
+      showMessage('Silakan setujui Kebijakan Privasi dan Syarat & Ketentuan.');
       return;
     }
 
@@ -474,9 +456,7 @@ class _AuthPageState extends State<AuthPage> {
   void openForgotPassword() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const ForgotPasswordPage(),
-      ),
+      MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
     );
   }
 
@@ -490,13 +470,8 @@ class _AuthPageState extends State<AuthPage> {
             padding: const EdgeInsets.all(18),
             child: Container(
               width: double.infinity,
-              constraints: const BoxConstraints(
-                maxWidth: 480,
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 28,
-              ),
+              constraints: const BoxConstraints(maxWidth: 480),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(28),
@@ -511,9 +486,7 @@ class _AuthPageState extends State<AuthPage> {
                     const SizedBox(height: 22),
 
                     Text(
-                      isLogin
-                          ? 'Selamat datang'
-                          : 'Buat akun baru',
+                      isLogin ? 'Selamat datang' : 'Buat akun baru',
                       style: const TextStyle(
                         fontSize: 25,
                         fontWeight: FontWeight.bold,
@@ -528,10 +501,7 @@ class _AuthPageState extends State<AuthPage> {
                           ? 'Masuk untuk melanjutkan ke MAVORA'
                           : 'Mulai jual beli produk lokal dengan mudah',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey,
-                      ),
+                      style: const TextStyle(fontSize: 14, color: Colors.grey),
                     ),
 
                     const SizedBox(height: 28),
@@ -596,8 +566,7 @@ class _AuthPageState extends State<AuthPage> {
                         keyboard: TextInputType.number,
                       ),
 
-                    if (isLogin)
-                      const SizedBox(height: 18),
+                    if (isLogin) const SizedBox(height: 18),
 
                     buildField(
                       label: 'Password',
@@ -633,9 +602,7 @@ class _AuthPageState extends State<AuthPage> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          border: Border.all(
-                            color: Colors.grey.shade300,
-                          ),
+                          border: Border.all(color: Colors.grey.shade300),
                           borderRadius: BorderRadius.circular(15),
                         ),
                         child: Material(
@@ -647,8 +614,7 @@ class _AuthPageState extends State<AuthPage> {
                                 agreePolicy = value ?? false;
                               });
                             },
-                            controlAffinity:
-                                ListTileControlAffinity.leading,
+                            controlAffinity: ListTileControlAffinity.leading,
                             contentPadding: EdgeInsets.zero,
                             activeColor: primaryBlue,
                             title: const Text(
@@ -738,22 +704,16 @@ class _AuthPageState extends State<AuthPage> {
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(
-            vertical: 15,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 15),
           decoration: BoxDecoration(
-            color: selected
-                ? primaryBlue
-                : Colors.transparent,
+            color: selected ? primaryBlue : Colors.transparent,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
             text,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: selected
-                  ? Colors.white
-                  : Colors.grey.shade700,
+              color: selected ? Colors.white : Colors.grey.shade700,
               fontWeight: FontWeight.bold,
               fontSize: 15,
             ),
@@ -795,8 +755,7 @@ class _AuthPageState extends State<AuthPage> {
               return '$label wajib diisi';
             }
 
-            if (label == 'NIM' &&
-                !MavoraAuthService.isValidNim(value.trim())) {
+            if (label == 'NIM' && !MavoraAuthService.isValidNim(value.trim())) {
               return 'NIM harus terdiri dari 10 digit';
             }
 
@@ -816,10 +775,7 @@ class _AuthPageState extends State<AuthPage> {
           },
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: Icon(
-              icon,
-              color: primaryBlue,
-            ),
+            prefixIcon: Icon(icon, color: primaryBlue),
             suffixIcon: password
                 ? IconButton(
                     onPressed: () {
@@ -828,9 +784,7 @@ class _AuthPageState extends State<AuthPage> {
                       });
                     },
                     icon: Icon(
-                      obscurePassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
+                      obscurePassword ? Icons.visibility_off : Icons.visibility,
                       color: Colors.grey,
                     ),
                   )
@@ -847,16 +801,11 @@ class _AuthPageState extends State<AuthPage> {
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(
-                color: Colors.red,
-              ),
+              borderSide: const BorderSide(color: Colors.red),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(
-                color: primaryBlue,
-                width: 1.5,
-              ),
+              borderSide: const BorderSide(color: primaryBlue, width: 1.5),
             ),
           ),
         ),
@@ -868,10 +817,7 @@ class _AuthPageState extends State<AuthPage> {
 // Halaman Lupa Password
 
 class ForgotPasswordPage extends StatefulWidget {
-  const ForgotPasswordPage({
-    super.key,
-    this.openedFromRecoveryLink = false,
-  });
+  const ForgotPasswordPage({super.key, this.openedFromRecoveryLink = false});
 
   /// true ketika halaman dibuka karena Supabase mengembalikan event
   /// AuthChangeEvent.passwordRecovery dari email reset password.
@@ -911,9 +857,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   void showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> submitEmail() async {
@@ -992,10 +938,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         ),
         title: const Text(
           'Lupa Password',
-          style: TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -1078,8 +1021,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               if (value == null || value.trim().isEmpty) {
                 return 'Email kampus wajib diisi';
               }
-              if (!RegExp(r'^[0-9]{10}@student\.umrah\.ac\.id$')
-                  .hasMatch(value.trim().toLowerCase())) {
+              if (!RegExp(
+                r'^[0-9]{10}@student\.umrah\.ac\.id$',
+              ).hasMatch(value.trim().toLowerCase())) {
                 return 'Gunakan format NIM@student.umrah.ac.id';
               }
               return null;
@@ -1165,10 +1109,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           onPressed: () => setState(() => currentStep = 0),
           child: const Text(
             'Ganti Email',
-            style: TextStyle(
-              color: primaryBlue,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: primaryBlue, fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -1214,20 +1155,23 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               if (value.length < 6) return 'Password minimal 6 karakter';
               return null;
             },
-            decoration: _inputDecoration(
-              hint: 'Masukkan password baru',
-              icon: Icons.lock_outline,
-            ).copyWith(
-              suffixIcon: IconButton(
-                onPressed: () => setState(
-                  () => obscureNewPassword = !obscureNewPassword,
+            decoration:
+                _inputDecoration(
+                  hint: 'Masukkan password baru',
+                  icon: Icons.lock_outline,
+                ).copyWith(
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(
+                      () => obscureNewPassword = !obscureNewPassword,
+                    ),
+                    icon: Icon(
+                      obscureNewPassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      color: Colors.grey,
+                    ),
+                  ),
                 ),
-                icon: Icon(
-                  obscureNewPassword ? Icons.visibility_off : Icons.visibility,
-                  color: Colors.grey,
-                ),
-              ),
-            ),
           ),
           const SizedBox(height: 20),
           const Text(
@@ -1247,22 +1191,23 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               }
               return null;
             },
-            decoration: _inputDecoration(
-              hint: 'Ulangi password baru',
-              icon: Icons.lock_reset_outlined,
-            ).copyWith(
-              suffixIcon: IconButton(
-                onPressed: () => setState(
-                  () => obscureConfirmPassword = !obscureConfirmPassword,
+            decoration:
+                _inputDecoration(
+                  hint: 'Ulangi password baru',
+                  icon: Icons.lock_reset_outlined,
+                ).copyWith(
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(
+                      () => obscureConfirmPassword = !obscureConfirmPassword,
+                    ),
+                    icon: Icon(
+                      obscureConfirmPassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      color: Colors.grey,
+                    ),
+                  ),
                 ),
-                icon: Icon(
-                  obscureConfirmPassword
-                      ? Icons.visibility_off
-                      : Icons.visibility,
-                  color: Colors.grey,
-                ),
-              ),
-            ),
           ),
           const SizedBox(height: 25),
           _primaryButton(
@@ -1315,10 +1260,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       prefixIcon: Icon(icon, color: primaryBlue),
       filled: true,
       fillColor: lightBlue.withValues(alpha: 0.55),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 18,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,

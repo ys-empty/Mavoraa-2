@@ -197,16 +197,12 @@ class MavoraDataService {
 
     final ownerId = store['id_mahasiswa'].toString();
 
-    final ownerProfile = await _client
-        .from('profil_pengguna')
-        .select('username')
+    // Gunakan view profil penjual yang memang dapat dibaca melalui RLS.
+    // Jangan membaca tabel mahasiswa milik pengguna lain secara langsung.
+    final sellerProfile = await _client
+        .from('view_profil_penjual')
+        .select('username,nama_tampilan')
         .eq('id_mahasiswa', ownerId)
-        .maybeSingle();
-
-    final ownerStudent = await _client
-        .from('mahasiswa')
-        .select('nama')
-        .eq('id', ownerId)
         .maybeSingle();
 
     final catalog = await loadCatalogProducts();
@@ -222,8 +218,8 @@ class MavoraDataService {
     return {
       ...store,
       'fotoToko': _publicUrl(store['foto_toko_path']?.toString()),
-      'username': ownerProfile?['username'] ?? '',
-      'namaPenjual': ownerStudent?['nama'] ?? '',
+      'username': sellerProfile?['username'] ?? '',
+      'namaPenjual': sellerProfile?['nama_tampilan'] ?? '',
       'isOwner': ownerId == userId,
       'products': sellerProducts,
     };
