@@ -134,19 +134,18 @@ class ProductPolicy {
     'barang curian',
   ];
 
-  static final List<String> prohibitedTerms = List.unmodifiable([
-    ...databaseProhibitedTerms,
-    ...additionalProductTerms,
-  ]..sort((a, b) => b.length.compareTo(a.length)));
+  static final List<String> prohibitedTerms = List.unmodifiable(
+    [...databaseProhibitedTerms, ...additionalProductTerms]
+      ..sort((a, b) => b.length.compareTo(a.length)),
+  );
 
   static final List<RegExp> _prohibitedPatterns = prohibitedTerms
       .map((term) {
         final escapedTerm = RegExp.escape(term).replaceAll(' ', r'\s+');
         // Raw string dipakai agar karakter batas akhir '$' tidak dianggap
         // sebagai interpolasi string oleh Dart.
-        final pattern = r'(^|[^A-Za-z0-9_])' +
-            escapedTerm +
-            r'($|[^A-Za-z0-9_])';
+        final pattern =
+            r'(^|[^A-Za-z0-9_])' + escapedTerm + r'($|[^A-Za-z0-9_])';
         return RegExp(pattern, caseSensitive: false);
       })
       .toList(growable: false);

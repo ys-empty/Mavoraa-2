@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:app_links/app_links.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,8 +21,9 @@ const Color homeBackground = Color(0xFFF7FAFE);
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onLogout;
+  final String? initialProductId;
 
-  const HomeScreen({super.key, this.onLogout});
+  const HomeScreen({super.key, this.onLogout, this.initialProductId});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -31,8 +31,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final MavoraDataService dataService = MavoraDataService();
-  final AppLinks _appLinks = AppLinks();
-  StreamSubscription<Uri>? _productLinkSubscription;
   Completer<void>? _remoteLoadCompleter;
   StreamSubscription<List<Map<String, dynamic>>>?
   _badgeConversationSubscription;
@@ -152,40 +150,23 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadRemoteData();
     _listenUnreadBadges();
-    _initProductDeepLinks();
-  }
 
-  Future<void> _initProductDeepLinks() async {
-    // Dengarkan link saat aplikasi sudah berjalan.
-    _productLinkSubscription = _appLinks.uriLinkStream.listen(
-      _handleProductDeepLink,
-      onError: (Object error) {
-        debugPrint('MAVORA product link stream error: $error');
-      },
-    );
-
-    // Ambil link yang membuka aplikasi dari kondisi tertutup.
-    try {
-      final initialUri = await _appLinks.getInitialLink();
-      if (initialUri != null) {
-        await _handleProductDeepLink(initialUri);
-      }
-    } catch (error) {
-      debugPrint('MAVORA initial product link error: $error');
+    final initialProductId = widget.initialProductId?.trim();
+    if (initialProductId != null && initialProductId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openSharedProductById(initialProductId);
+      });
     }
   }
 
-  Future<void> _handleProductDeepLink(Uri uri) async {
-    if (uri.scheme != 'mavora' || uri.host != 'produk') return;
-
-    final productId = uri.pathSegments.isNotEmpty
-        ? uri.pathSegments.first.trim()
-        : (uri.queryParameters['id'] ?? '').trim();
+  Future<void> _openSharedProductById(String rawProductId) async {
+    final productId = rawProductId.trim();
     if (productId.isEmpty || productId == _lastOpenedSharedProductId) return;
 
-    // Pastikan katalog selesai dimuat sebelum mencari produk.
+    // Tandai lebih awal agar navigasi awal tidak membuka detail dua kali.
+    _lastOpenedSharedProductId = productId;
     await _loadRemoteData();
-    if (!mounted) return;
+    if (!mounted || _lastOpenedSharedProductId != productId) return;
 
     Map<String, dynamic>? sharedProduct;
     for (final product in [...products, ...myProducts]) {
@@ -196,6 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (sharedProduct == null) {
+      _lastOpenedSharedProductId = null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Produk tidak ditemukan atau sudah tidak tersedia.'),
@@ -204,12 +186,13 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    _lastOpenedSharedProductId = productId;
     if (selectedIndex != 0) {
       setState(() => selectedIndex = 0);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) bukaDetailProduk(sharedProduct!);
+      if (mounted && _lastOpenedSharedProductId == productId) {
+        bukaDetailProduk(sharedProduct!);
+      }
     });
   }
 
@@ -335,7 +318,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    unawaited(_productLinkSubscription?.cancel());
     unawaited(_badgeConversationSubscription?.cancel());
     unawaited(_badgeNotificationSubscription?.cancel());
     searchController.dispose();
