@@ -12,7 +12,8 @@ const Color jualBlue = Color(0xFF0875E8);
 const Color jualLightBlue = Color(0xFFDCEEFF);
 
 class JualProdukScreen extends StatefulWidget {
-  final Future<Map<String, dynamic>> Function(Map<String, dynamic>, List<File>) onProductPosted;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic>, List<File>)
+  onProductPosted;
 
   const JualProdukScreen({super.key, required this.onProductPosted});
 
@@ -64,13 +65,18 @@ class _JualProdukScreenState extends State<JualProdukScreen> {
       final rows = await MavoraDataService().loadCategories();
       if (!mounted || rows.isEmpty) return;
       setState(() {
-        categories = rows.map((row) => row['nama_kategori'].toString()).toList();
-        if (selectedCategory != null && !categories.contains(selectedCategory)) {
+        categories = rows
+            .map((row) => row['nama_kategori'].toString())
+            .toList();
+        if (selectedCategory != null &&
+            !categories.contains(selectedCategory)) {
           selectedCategory = null;
         }
       });
     } catch (error) {
-      if (mounted) tampilkanPesan('Kategori belum dapat diperbarui dari server: $error');
+      if (mounted) {
+        tampilkanPesan('Kategori belum dapat dimuat. Silakan coba kembali.');
+      }
     } finally {
       if (mounted) setState(() => isLoadingCategories = false);
     }
@@ -186,65 +192,79 @@ class _JualProdukScreenState extends State<JualProdukScreen> {
   }
 
   Future<void> postingProduk() async {
-  if (isSaving || !formKey.currentState!.validate()) return;
+    if (isSaving || !formKey.currentState!.validate()) return;
 
-  if (selectedImages.isEmpty) {
-    tampilkanPesan('Tambahkan minimal satu foto produk.');
-    return;
-  }
+    if (selectedImages.isEmpty) {
+      tampilkanPesan('Tambahkan minimal satu foto produk.');
+      return;
+    }
 
-  if (selectedCategory == null ||
-      selectedCondition == null ||
-      selectedLocation == null) {
-    tampilkanPesan('Lengkapi kategori, kondisi, dan lokasi COD.');
-    return;
-  }
+    if (selectedCategory == null ||
+        selectedCondition == null ||
+        selectedLocation == null) {
+      tampilkanPesan('Lengkapi kategori, kondisi, dan lokasi COD.');
+      return;
+    }
 
-  final hargaAngka = int.tryParse(hargaController.text.replaceAll('.', '').trim()) ?? 0;
-  if (!ProductPolicy.isPriceAllowed(hargaAngka)) {
-    tampilkanPesan('Harga minimal produk adalah Rp1.000.');
-    return;
-  }
-  if (ProductPolicy.prohibitedTermIn(namaController.text, deskripsiController.text) != null) {
-    tampilkanPesan('Produk tidak dapat diposting karena memuat kata atau barang yang dilarang.');
-    return;
-  }
+    final hargaAngka =
+        int.tryParse(hargaController.text.replaceAll('.', '').trim()) ?? 0;
+    if (!ProductPolicy.isPriceAllowed(hargaAngka)) {
+      tampilkanPesan('Harga minimal produk adalah Rp1.000.');
+      return;
+    }
+    final kataTerlarang = ProductPolicy.prohibitedTermIn(
+      namaController.text,
+      deskripsiController.text,
+    );
 
-  final product = <String, dynamic>{
-    'name': namaController.text.trim(),
-    'price': 'Rp${hargaController.text.trim()}',
-    'category': selectedCategory!,
-    'condition': selectedCondition!,
-    'region': selectedLocation!,
-    'description': deskripsiController.text.trim(),
-    'seller': 'Mahasiswa UMRAH',
-    'status': 'Tersedia',
-    'images': selectedImages.map((image) => image.path).toList(),
-    'views': 0,
-    'icon': Icons.shopping_bag,
-    'color': jualLightBlue,
-  };
+    if (kataTerlarang != null) {
+      tampilkanPesan(
+        'Produk tidak dapat diposting karena deskripsinya mengandung kata-kata yang tidak pantas. Silakan gunakan bahasa yang sopan.',
+      );
+      return;
+    }
 
-  setState(() => isSaving = true);
-  try {
-    await widget.onProductPosted(product, List<File>.from(selectedImages));
-    if (!mounted) return;
-    tampilkanPesan('Produk berhasil disimpan.');
-    namaController.clear();
-    hargaController.clear();
-    deskripsiController.clear();
-    setState(() {
-      selectedImages.clear();
-      selectedCategory = null;
-      selectedCondition = null;
-      selectedLocation = null;
-    });
-  } catch (error) {
-    if (mounted) tampilkanPesan('Produk gagal disimpan: $error');
-  } finally {
-    if (mounted) setState(() => isSaving = false);
+    final product = <String, dynamic>{
+      'name': namaController.text.trim(),
+      'price': 'Rp${hargaController.text.trim()}',
+      'category': selectedCategory!,
+      'condition': selectedCondition!,
+      'region': selectedLocation!,
+      'description': deskripsiController.text.trim(),
+      'seller': 'Mahasiswa UMRAH',
+      'status': 'Tersedia',
+      'images': selectedImages.map((image) => image.path).toList(),
+      'views': 0,
+      'icon': Icons.shopping_bag,
+      'color': jualLightBlue,
+    };
+
+    setState(() => isSaving = true);
+    try {
+      await widget.onProductPosted(product, List<File>.from(selectedImages));
+      if (!mounted) return;
+      tampilkanPesan('Produk berhasil disimpan.');
+      namaController.clear();
+      hargaController.clear();
+      deskripsiController.clear();
+      setState(() {
+        selectedImages.clear();
+        selectedCategory = null;
+        selectedCondition = null;
+        selectedLocation = null;
+      });
+    } catch (error) {
+      debugPrint('MAVORA gagal menyimpan produk: $error');
+
+      if (mounted) {
+        tampilkanPesan(
+          'Produk belum berhasil disimpan. Periksa koneksi internet dan coba kembali.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isSaving = false);
+    }
   }
-}
 
   @override
   void dispose() {
@@ -532,7 +552,9 @@ class _JualProdukScreenState extends State<JualProdukScreen> {
 
             label('Kategori Produk *'),
             dropdown(
-              hint: isLoadingCategories ? 'Memuat kategori...' : 'Pilih kategori',
+              hint: isLoadingCategories
+                  ? 'Memuat kategori...'
+                  : 'Pilih kategori',
               icon: Icons.category_outlined,
               value: selectedCategory,
               items: categories,
@@ -639,7 +661,10 @@ class _JualProdukScreenState extends State<JualProdukScreen> {
                 ),
                 child: Text(
                   isSaving ? 'Menyimpan...' : 'Posting',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),

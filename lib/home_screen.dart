@@ -4466,15 +4466,12 @@ class _PublicStoreProfilePageState extends State<PublicStoreProfilePage> {
                       Text(
                         (data['username']?.toString().trim().isNotEmpty ??
                                 false)
-                            ? '@${data['username']}'
-                            : (data['namaPenjual']
-                                      ?.toString()
-                                      .trim()
-                                      .isNotEmpty ??
-                                  false)
-                            ? data['namaPenjual'].toString()
-                            : '@mahasiswa',
-                        style: const TextStyle(color: homeBlue),
+                            ? (data['username'].toString().trim().startsWith(
+                                    '@',
+                                  )
+                                  ? data['username'].toString().trim()
+                                  : '@${data['username'].toString().trim()}')
+                            : (data['namaPenjual']?.toString() ?? ''),
                       ),
                       const SizedBox(height: 18),
                       Text(
